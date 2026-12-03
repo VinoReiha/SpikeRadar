@@ -1,0 +1,16 @@
+{
+  "nama": "SpikeRadar",
+  "modal_awal": 5000,
+  "ukuran_posisi": 100,
+  "take_profit_pct": 5.0,
+  "stop_loss_pct": 3.0,
+  "maks_trade_per_hari": 3,
+  "timeframe": "15m",
+  "spike_pct": 50.0,
+  "periode_rata_volume": 20,
+  "wajib_candle_hijau": true,
+  "fee_pct": 0.1,
+  "jumlah_koin": 40,
+  "zona_waktu_jam": 8,
+  "kecualikan": ["USDT", "USDC", "FDUSD", "DAI", "TUSD", "USDE", "USDS", "PYUSD", "USDD", "BUSD", "FRAX", "USD1", "RLUSD", "EURC", "USDP", "GUSD", "USDF", "USDTB", "BSC-USD", "SUSDE", "SUSDS", "BFUSD", "USDX", "XAUT", "PAXG", "WBTC", "WETH", "STETH", "WSTETH", "WEETH", "WBETH", "CBBTC", "LBTC", "JITOSOL", "RETH", "METH", "SOLVBTC", "CLBTC", "BTCB"]
+}
