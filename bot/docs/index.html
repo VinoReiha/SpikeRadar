@@ -1,1 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpikeRadar Paper Trading</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lembar data teknik - padat, presisi, tenang
+   IDEA: datasheet instrumen ukur; tiap panel satu besaran
+   PICTURE: kurva equity besar + bar posisi SL→TP
+   COLOUR and TYPE: strip kobalt, putih, hitam, zona biru pucat; Space Grotesk + Inter
+   LAYOUT: strip judul sempit, grid panel sejajar satu baseline */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e8ebf5);--mute:light-dark(#5b6275,#8d94aa);
+--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d9def0,#232b4a);--co:#1240e0;--up:light-dark(#0a8a4a,#3fd68a);--dn:light-dark(#c4262e,#ff6b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+.strip{background:var(--co);color:#fff;padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+.strip h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.strip small{opacity:.85;font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7dffb0;margin-right:6px;vertical-align:1px}
+.dot.off{background:#ffb35c}
+main{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 48px;display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.kpi{background:var(--bg);padding:14px 16px}
+.kpi b{display:block;font:600 clamp(22px,3vw,30px)/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi>span{color:var(--mute);font-size:13px}
+.panel{border:1px solid var(--line);background:var(--bg)}
+.panel>header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--zone);border-bottom:1px solid var(--line)}
+.panel h2{margin:0;font-size:16px;font-weight:600}
+.panel header small{color:var(--mute);font-size:13px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.dn{color:var(--dn)}.mute{color:var(--mute)}
+.empty{padding:22px 16px;color:var(--mute)}
+.track{position:relative;height:8px;background:var(--zone);border-radius:4px;min-width:110px}
+.track i{position:absolute;top:-3px;width:3px;height:14px;background:var(--ink);border-radius:2px}
+.track .mid{position:absolute;top:0;bottom:0;width:1px;background:var(--mute)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.tag.tp{background:color-mix(in srgb,var(--up) 18%,transparent);color:var(--up)}
+.tag.sl{background:color-mix(in srgb,var(--dn) 18%,transparent);color:var(--dn)}
+.tag.ok{background:color-mix(in srgb,var(--co) 18%,transparent);color:light-dark(var(--co),#8fa8ff)}
+.watch{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 20px;padding:8px 16px 14px}
+.w{display:grid;grid-template-columns:52px 1fr 48px;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.w .bar{height:6px;background:var(--zone);border-radius:3px;position:relative;overflow:hidden}
+.w .bar i{position:absolute;inset:0 auto 0 0;background:var(--mute);border-radius:3px}
+.w .bar i.hot{background:var(--co)}
+.w .bar s{position:absolute;top:0;bottom:0;width:1px;background:var(--dn)}
+.rules{display:flex;flex-wrap:wrap;gap:8px 24px;padding:12px 16px;font-size:14px}
+.rules b{font-weight:600}
+.scroll{overflow-x:auto}
+.tabs{display:flex;gap:4px}
+.tabs button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 12px;min-height:32px;border-radius:16px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--co);border-color:var(--co);color:#fff}
+.tabs button:focus-visible{outline:2px solid var(--co);outline-offset:2px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="strip">
+  <h1>SpikeRadar · paper trading spot</h1>
+  <small id="status"><span class="dot off"></span>Memuat data…</small>
+</div>
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grid2">
+    <section class="panel">
+      <header><h2>Kurva equity</h2><small id="eqnote"></small></header>
+      <div class="fig" id="fig"><svg id="eq" role="img" aria-label="Grafik equity"></svg></div>
+    </section>
+    <section class="panel">
+      <header><h2>Statistik</h2><small id="stnote"></small></header>
+      <table><tbody id="stats"></tbody></table>
+    </section>
+  </div>
+
+  <section class="panel">
+    <header><h2>Posisi terbuka</h2><small id="livenote">Harga dari scan terakhir</small></header>
+    <div id="open"></div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Riwayat</h2>
+      <div class="tabs" role="group" aria-label="Pilih tabel">
+        <button id="tTrade" aria-pressed="true">Trade</button>
+        <button id="tSig" aria-pressed="false">Sinyal</button>
+      </div>
+    </header>
+    <div id="hist"></div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Volume candle 15m terakhir vs rata-rata</h2><small id="wnote"></small></header>
+    <div class="watch" id="watch"></div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Aturan</h2><small>diubah lewat config.json</small></header>
+    <div class="rules" id="rules"></div>
+  </section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S = null, live = {}, liveOk = false, view = 'trade';
+
+const tz = () => (S?.config?.zona_waktu_jam ?? 8);
+const tzName = () => ({7:'WIB',8:'WITA',9:'WIT'})[tz()] || ('UTC+' + tz());
+function fmtTime(ms, withDate = true){
+  const d = new Date(ms + tz() * 3600e3), p = n => String(n).padStart(2,'0');
+  const hm = p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  return withDate ? p(d.getUTCDate()) + '/' + p(d.getUTCMonth()+1) + ' ' + hm : hm;
+}
+const usd = (x, d = 2) => (x < 0 ? '-$' : '$') + Math.abs(x).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d});
+const sgn = (x, d = 2) => (x > 0 ? '+' : '') + x.toFixed(d);
+const cls = x => x > 0 ? 'up' : x < 0 ? 'dn' : '';
+function px(x){ if (!x) return '-'; const d = x >= 100 ? 2 : x >= 1 ? 4 : x >= 0.01 ? 5 : 8; return x.toFixed(d); }
+function dur(ms){ const m = Math.round(ms / 60000); return m < 60 ? m + ' mnt' : m < 1440 ? Math.floor(m/60) + 'j ' + (m%60) + 'm' : Math.floor(m/1440) + 'h ' + Math.floor(m%1440/60) + 'j'; }
+const priceOf = p => liveOk && live[p.symbol] ? live[p.symbol] : (p.harga_terakhir || p.harga_masuk);
+
+function render(){
+  if (!S) return;
+  const c = S.config, now = Date.now();
+  const age = now - S.scan_terakhir, fresh = age < 40 * 60e3;
+  $('status').innerHTML = `<span class="dot ${fresh ? '' : 'off'}"></span>Scan terakhir ${esc(fmtTime(S.scan_terakhir))} ${tzName()} · ${esc(S.status)}`;
+
+  const posVal = S.posisi.reduce((a, p) => a + p.qty * priceOf(p), 0);
+  const equity = S.kas + posVal, pnl = equity - c.modal_awal;
+  const today = fmtTime(now).slice(0,5);
+  const all = [...S.posisi, ...S.riwayat];
+  const nToday = all.filter(p => fmtTime(p.waktu_masuk).slice(0,5) === today).length;
+  const T = S.riwayat, wins = T.filter(t => t.pnl > 0), loss = T.filter(t => t.pnl <= 0);
+  const gw = wins.reduce((a,t) => a + t.pnl, 0), gl = -loss.reduce((a,t) => a + t.pnl, 0);
+  const realized = T.reduce((a,t) => a + t.pnl, 0);
+  const wr = T.length ? wins.length / T.length * 100 : 0;
+
+  $('kpis').innerHTML = [
+    [usd(equity), 'Equity'],
+    [`<span class="${cls(pnl)}">${sgn(pnl)} (${sgn(pnl / c.modal_awal * 100)}%)</span>`, 'PnL total'],
+    [usd(S.kas), 'Kas tersedia'],
+    [`${S.posisi.length}`, 'Posisi terbuka'],
+    [`${nToday} / ${c.maks_trade_per_hari}`, 'Trade hari ini'],
+    [T.length ? wr.toFixed(0) + '%' : '-', `Win rate (${T.length} trade)`],
+  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  const fees = T.reduce((a,t) => a + t.fee_masuk + t.fee_keluar, 0) + S.posisi.reduce((a,p) => a + p.fee_masuk, 0);
+  const avgW = wins.length ? gw / wins.length : 0, avgL = loss.length ? gl / loss.length : 0;
+  let peak = -Infinity, mdd = 0;
+  for (const [, e] of S.equity){ peak = Math.max(peak, e); mdd = Math.max(mdd, (peak - e) / peak * 100); }
+  const rows = [
+    ['PnL terealisasi', `<span class="${cls(realized)}">${usd(realized)}</span>`],
+    ['PnL mengambang', `<span class="${cls(equity - S.kas - S.posisi.reduce((a,p)=>a+p.modal,0))}">${usd(posVal - S.posisi.reduce((a,p)=>a+p.modal,0))}</span>`],
+    ['Menang / kalah', `${wins.length} / ${loss.length}`],
+    ['Profit factor', gl > 0 ? (gw / gl).toFixed(2) : (gw > 0 ? '∞' : '-')],
+    ['Rata-rata menang / kalah', `${usd(avgW)} / ${usd(-avgL)}`],
+    ['Expectancy per trade', T.length ? usd(realized / T.length) : '-'],
+    ['Max drawdown', mdd.toFixed(2) + '%'],
+    ['Total fee dibayar', usd(fees)],
+    ['Win rate impas*', (c.stop_loss_pct / (c.take_profit_pct + c.stop_loss_pct) * 100).toFixed(1) + '%'],
+  ];
+  $('stats').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td class="n">${v}</td></tr>`).join('');
+  $('stnote').textContent = '*TP ' + c.take_profit_pct + '% / SL ' + c.stop_loss_pct + '%, sebelum fee';
+
+  // posisi terbuka
+  $('livenote').textContent = liveOk ? 'Harga live dari Binance' : 'Harga dari scan terakhir';
+  $('open').innerHTML = S.posisi.length ? `<div class="scroll"><table class="stack"><thead><tr>
+    <th>Koin</th><th class="n">Entry</th><th class="n">Harga</th><th>SL → TP</th><th class="n">PnL</th><th class="n">Volume</th><th>Masuk</th></tr></thead><tbody>${
+    S.posisi.map(p => {
+      const pr = priceOf(p), v = p.qty * pr - p.modal, pct = v / p.modal * 100;
+      const pos = Math.max(0, Math.min(100, (pr - p.sl) / (p.tp - p.sl) * 100));
+      const mid = (p.harga_masuk - p.sl) / (p.tp - p.sl) * 100;
+      return `<tr><td><b>${esc(p.koin)}</b></td><td class="n">${px(p.harga_masuk)}</td><td class="n">${px(pr)}</td>
+        <td><div class="track" title="SL ${px(p.sl)} · TP ${px(p.tp)}"><span class="mid" style="left:${mid}%"></span><i style="left:calc(${pos}% - 1px)"></i></div>
+        <small class="mute">${px(p.sl)} → ${px(p.tp)}</small></td>
+        <td class="n ${cls(v)}">${sgn(v)} (${sgn(pct)}%)</td><td class="n">${p.rasio_volume.toFixed(2)}×</td>
+        <td>${esc(fmtTime(p.waktu_masuk))} <small class="mute">${dur(now - p.waktu_masuk)}</small></td></tr>`;
+    }).join('')}</tbody></table></div>` : `<div class="empty">Belum ada posisi terbuka. Sistem menunggu candle 15m dengan volume ≥ ${100 + c.spike_pct}% dari rata-rata ${c.periode_rata_volume} candle sebelumnya.</div>`;
+
+  // riwayat
+  $('tTrade').setAttribute('aria-pressed', view === 'trade'); $('tSig').setAttribute('aria-pressed', view === 'sig');
+  if (view === 'trade'){
+    $('hist').innerHTML = T.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Koin</th><th>Hasil</th><th class="n">Entry</th><th class="n">Keluar</th><th class="n">PnL</th><th>Masuk</th><th>Durasi</th></tr></thead><tbody>${
+      T.slice(0, 150).map(t => `<tr><td><b>${esc(t.koin)}</b></td><td><span class="tag ${t.alasan === 'TP' ? 'tp' : 'sl'}">${esc(t.alasan)}</span></td>
+      <td class="n">${px(t.harga_masuk)}</td><td class="n">${px(t.harga_keluar)}</td><td class="n ${cls(t.pnl)}">${sgn(t.pnl)} (${sgn(t.pnl_pct)}%)</td>
+      <td>${esc(fmtTime(t.waktu_masuk))}</td><td>${dur(t.waktu_keluar - t.waktu_masuk)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">Belum ada trade yang selesai.</div>';
+  } else {
+    $('hist').innerHTML = S.sinyal.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Waktu</th><th>Koin</th><th class="n">Volume</th><th class="n">Candle</th><th class="n">Harga</th><th>Status</th></tr></thead><tbody>${
+      S.sinyal.slice(0, 150).map(s => `<tr><td>${esc(fmtTime(s.waktu))}</td><td><b>${esc(s.koin)}</b></td><td class="n">${s.rasio.toFixed(2)}×</td>
+      <td class="n ${cls(s.chg)}">${sgn(s.chg)}%</td><td class="n">${px(s.harga)}</td>
+      <td>${s.status === 'dieksekusi' ? '<span class="tag ok">dieksekusi</span>' : '<span class="mute">' + esc(s.status) + '</span>'}</td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">Belum ada sinyal.</div>';
+  }
+
+  // watchlist
+  const thr = 1 + c.spike_pct / 100, maxR = Math.max(3, ...S.pasar.map(m => m.rasio));
+  $('watch').innerHTML = S.pasar.map(m => {
+    const hot = m.rasio >= thr;
+    return `<div class="w"><b>${esc(m.koin)}</b><div class="bar"><i class="${hot ? 'hot' : ''}" style="width:${Math.min(100, m.rasio / maxR * 100)}%"></i><s style="left:${thr / maxR * 100}%"></s></div>
+      <span class="n ${hot ? 'up' : 'mute'}" style="text-align:right">${m.rasio.toFixed(2)}×</span></div>`;
+  }).join('') || '<div class="empty">Menunggu scan pertama.</div>';
+  $('wnote').textContent = `${S.pasar.length} koin · garis merah = ambang ${thr.toFixed(2)}× · biru = spike`;
+
+  $('rules').innerHTML = [
+    ['Modal awal', usd(c.modal_awal, 0)], ['Per posisi', usd(c.ukuran_posisi, 0)],
+    ['Take profit', c.take_profit_pct + '%'], ['Stop loss', c.stop_loss_pct + '%'],
+    ['Maks trade/hari', c.maks_trade_per_hari], ['Sinyal', `volume ${c.timeframe} ≥ +${c.spike_pct}% dari rata-rata ${c.periode_rata_volume} candle${c.wajib_candle_hijau ? ', candle hijau' : ''}`],
+    ['Koin', `${c.jumlah_koin} market cap teratas (pair USDT)`], ['Fee', c.fee_pct + '% per sisi'],
+  ].map(([k, v]) => `<span>${k}: <b>${esc(v)}</b></span>`).join('');
+
+  drawEq();
+}
+
+const fig = $('fig'), svg = $('eq');
+function drawEq(){
+  if (!S) return;
+  const W = svg.clientWidth, H = svg.clientHeight, pts = S.equity;
+  if (pts.length < 2){ svg.innerHTML = `<text x="16" y="30" fill="currentColor" opacity=".6" font-size="14">Kurva muncul setelah beberapa kali scan.</text>`; $('eqnote').textContent=''; return; }
+  const base = S.config.modal_awal, small = W < 520;
+  const t0 = pts[0][0], t1 = pts[pts.length-1][0];
+  let lo = Math.min(base, ...pts.map(p => p[1])), hi = Math.max(base, ...pts.map(p => p[1]));
+  const pad = (hi - lo) * 0.12 || base * 0.002; lo -= pad; hi += pad;
+  const L = small ? 8 : 64, R = 12, T = 14, B = small ? 14 : 28;
+  const x = t => L + (t - t0) / ((t1 - t0) || 1) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join('');
+  const last = pts[pts.length-1][1], col = last >= base ? 'var(--up)' : 'var(--dn)';
+  let ticks = '';
+  if (!small) for (let i = 0; i <= 4; i++){ const v = lo + (hi - lo) * i / 4; ticks += `<text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${Math.round(v).toLocaleString('en-US')}</text><line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`; }
+  const xl = small ? '' : `<text x="${L}" y="${H-8}" font-size="12" fill="var(--mute)">${esc(fmtTime(t0))}</text><text x="${W-R}" y="${H-8}" text-anchor="end" font-size="12" fill="var(--mute)">${esc(fmtTime(t1))}</text>`;
+  svg.innerHTML = `${ticks}${xl}
+    <line x1="${L}" x2="${W-R}" y1="${y(base)}" y2="${y(base)}" stroke="var(--mute)" stroke-dasharray="4 4"/>
+    <path d="${line}L${x(t1)},${y(base)}L${x(t0)},${y(base)}Z" fill="${col}" opacity=".12"/>
+    <path d="${line}" fill="none" stroke="var(--co)" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${x(t1)}" cy="${y(last)}" r="4" fill="var(--co)"/>`;
+  $('eqnote').textContent = `garis putus = modal awal ${usd(base, 0)}`;
+}
+const ro = new ResizeObserver(drawEq); ro.observe(fig);
+
+async function loadState(){
+  try {
+    const r = await fetch('state.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    S = await r.json(); render();
+  } catch (e) {
+    $('status').innerHTML = '<span class="dot off"></span>state.json belum tersedia, tunggu scan pertama dari GitHub Actions';
+  }
+}
+async function loadLive(){
+  if (!S || !S.posisi.length){ liveOk = false; return; }
+  try {
+    const syms = JSON.stringify(S.posisi.map(p => p.symbol));
+    const r = await fetch('https://data-api.binance.vision/api/v3/ticker/price?symbols=' + encodeURIComponent(syms));
+    if (!r.ok) throw new Error(r.status);
+    for (const t of await r.json()) live[t.symbol] = parseFloat(t.price);
+    liveOk = true;
+  } catch (e) { liveOk = false; }
+  render();
+}
+$('tTrade').addEventListener('click', () => { view = 'trade'; render(); });
+$('tSig').addEventListener('click', () => { view = 'sig'; render(); });
+loadState().then(loadLive);
+setInterval(loadState, 60e3);
+setInterval(loadLive, 15e3);
+}
+</script>
+</body>
+</html>
 
