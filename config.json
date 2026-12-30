@@ -1,7 +1,7 @@
 {
   "nama": "SpikeRadar",
   "modal_awal": 5000,
-  "ukuran_posisi": 100,
+  "ukuran_posisi": 500,
   "take_profit_pct": 4.0,
   "stop_loss_pct": 1.0,
   "maks_trade_per_hari": 3,
